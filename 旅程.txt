@@ -1,0 +1,454 @@
+<!-- Chosen Palette: "Nara Harmony" (Warm neutrals: amber-50/stone-100, Main text: stone-800, Headings: amber-900, Accent: amber-600) -->
+<!-- Application Structure Plan: このSPAは、タブベースのナビゲーションを採用しています。ユーザー（旅行者）が最も知りたい情報、すなわち「特定の日（今日や明日）の予定」に迅速にアクセスできるようにするためです。構造は[概要] [1日目] [2日目] [3日目] [4日目] [注意事項]のタブで構成されます。各タブをクリックすると、JavaScriptが対応するコンテンツセクションのみを表示し、他を非表示にします。このアプローチは、元の「しおり」の時系列的な流れを尊重しつつ、全情報を一度に表示する長いスクロールを避け、情報を論理的なチャンクに分割することで、特にモバイル端末でのユーザービリティを大幅に向上させます。 -->
+<!-- Visualization & Content Choices: ソース（旅のしおり）には、グラフ化する定量的なデータ（費用、距離など）が含まれていません。そのため、主な焦点は「テキスト情報（予定、見どころ、注意事項）」の整理とインタラクティブな提示です。Goal: 日ごとの予定の明確化。Method: タブ（HTML/Tailwind）と動的なコンテンツ表示（JS）。Goal: 訪問地詳細の視認性向上。Method: 構造化されたリスト（HTMLのul/li）とUnicode絵文字アイコン（📍, ✨, ⚠️, 🍽️, 🛒, ♨️）を使用し、住所、見どころ、注意事項、グルメ等の情報を視覚的に分類。Goal: 全体像の把握。Method: 「概要」タブに日程表（HTMLのtable）を配置。これにより、静的なMarkdownドキュメントが、タスク指向（特定日の情報を探す）のインタラクティブなツールに変わります。Chart.js CDNは将来の拡張性（例：経費追跡機能の追加）のために読み込みますが、現時点ではグラフ描画は行いません。 -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>奈良・世界遺産めぐりの旅</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        }
+        .tab-button.active {
+            border-color: #d97706;
+            background-color: #d97706;
+            color: #ffffff;
+            font-weight: 600;
+        }
+        .tab-button {
+            transition: all 0.2s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-amber-50 text-stone-800 min-h-screen antialiased">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-5xl">
+
+        <header class="mb-6 md:mb-8 text-center">
+            <h1 class="text-3xl md:text-4xl font-bold text-amber-900">奈良・世界遺産めぐりの旅</h1>
+            <p class="text-lg text-stone-700 mt-2">〜キャンピングカーで行く歴史探訪とグルメの旅〜</p>
+        </header>
+
+        <nav class="mb-6">
+            <div class="flex flex-wrap justify-center gap-2 md:gap-4" id="tab-navigation">
+                <button data-tab="tab-overview" class="tab-button active text-sm md:text-base px-3 py-2 md:px-4 md:py-2 rounded-full border-2 border-amber-600 text-amber-700 hover:bg-amber-100">
+                    概要
+                </button>
+                <button data-tab="tab-day1" class="tab-button text-sm md:text-base px-3 py-2 md:px-4 md:py-2 rounded-full border-2 border-amber-600 text-amber-700 hover:bg-amber-100">
+                    1日目 (10/29) 🚗
+                </button>
+                <button data-tab="tab-day2" class="tab-button text-sm md:text-base px-3 py-2 md:px-4 md:py-2 rounded-full border-2 border-amber-600 text-amber-700 hover:bg-amber-100">
+                    2日目 (10/30) 🏛️
+                </button>
+                <button data-tab="tab-day3" class="tab-button text-sm md:text-base px-3 py-2 md:px-4 md:py-2 rounded-full border-2 border-amber-600 text-amber-700 hover:bg-amber-100">
+                    3日目 (10/31) 🦌
+                </button>
+                <button data-tab="tab-day4" class="tab-button text-sm md:text-base px-3 py-2 md:px-4 md:py-2 rounded-full border-2 border-amber-600 text-amber-700 hover:bg-amber-100">
+                    4日目 (11/1) 🏠
+                </button>
+                <button data-tab="tab-notes" class="tab-button text-sm md:text-base px-3 py-2 md:px-4 md:py-2 rounded-full border-2 border-amber-600 text-amber-700 hover:bg-amber-100">
+                    ⚠️ 注意事項
+                </button>
+            </div>
+        </nav>
+
+        <main id="tab-content" class="bg-white rounded-lg shadow-lg p-6 md:p-8 min-h-[50vh]">
+
+            <div id="tab-overview" class="tab-pane active space-y-4">
+                <h2 class="text-2xl font-bold text-amber-900 border-b-2 border-amber-200 pb-2">旅の概要</h2>
+                <p class="text-stone-700">
+                    2025年10月29日から11月1日までの3泊4日、キャンピングカーで静岡を経由し、奈良の歴史と文化を巡る旅です。世界遺産を中心に、グルメや温泉も楽しみます。
+                </p>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-max text-left border-collapse">
+                        <thead class="bg-amber-100">
+                            <tr>
+                                <th class="border border-amber-300 p-3 text-amber-900">日付</th>
+                                <th class="border border-amber-300 p-3 text-amber-900">曜日</th>
+                                <th class="border border-amber-300 p-3 text-amber-900">主な訪問地</th>
+                                <th class="border border-amber-300 p-3 text-amber-900">宿泊地</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="border border-amber-200 p-3">10/29</td>
+                                <td class="border border-amber-200 p-3">(水)</td>
+                                <td class="border border-amber-200 p-3">（移動日）</td>
+                                <td class="border border-amber-200 p-3">NEOPASA浜松 (下り) [車中泊]</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-amber-200 p-3">10/30</td>
+                                <td class="border border-amber-200 p-3">(木)</td>
+                                <td class="border border-amber-200 p-3">法隆寺、薬師寺、唐招提寺、西大寺、金魚ミュージアム</td>
+                                <td class="border border-amber-200 p-3">平城宮跡 (RVパーク) [車中泊]</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-amber-200 p-3">10/31</td>
+                                <td class="border border-amber-200 p-3">(金)</td>
+                                <td class="border border-amber-200 p-3">興福寺、元興寺、東大寺、春日大社、奈良公園</td>
+                                <td class="border border-amber-200 p-3">道の駅 針T・R-S [車中泊]</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-amber-200 p-3">11/1</td>
+                                <td class="border border-amber-200 p-3">(土)</td>
+                                <td class="border border-amber-200 p-3">（帰路）</td>
+                                <td class="border border-amber-200 p-3">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-day1" class="tab-pane hidden space-y-6">
+                <h2 class="text-2xl font-bold text-amber-900 border-b-2 border-amber-200 pb-2">1日目: 10月29日(水) 【移動日】</h2>
+                
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-2">🚗 18:50 葛西 ご自宅 出発</h3>
+                    <p>安全運転で浜松へ向かいます。長距離運転お疲れ様です。</p>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🌙 深夜 NEOPASA浜松 (下り) 到着・仮眠</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 静岡県浜松市浜名区都田町7822-7</li>
+                        <li>🅿️ 広々とした駐車場で、キャンピングカーでも安心して休憩できます。</li>
+                        <li>🚿 ドライバーズ・スポットにはシャワー設備（有料）やコインランドリーもあり、仮眠前にリフレッシュするのに最適です。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【グルメ候補（NEOPASA浜松）】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li>🍽️ <strong>浜松餃子（フードコート）:</strong> フードコート「遠州濱松餃子」などで、ご当地グルメの浜松餃子を味わえます。</li>
+                            <li>🍽️ <strong>うなぎ（フードコート）:</strong> 浜松名物のうなぎも手軽に楽しめます。</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-day2" class="tab-pane hidden space-y-6">
+                <h2 class="text-2xl font-bold text-amber-900 border-b-2 border-amber-200 pb-2">2日目: 10月30日(木) 【斑鳩・西ノ京・奈良市内】</h2>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-2">🚗 早朝 NEOPASA浜松 出発</h3>
+                    <p>奈良に向けて出発。朝食もSAで済ませられます。</p>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🏛️ 午前: 法隆寺（世界遺産）</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良県生駒郡斑鳩町法隆寺山内1の1</li>
+                        <li>ℹ️ 聖徳太子ゆかりの寺院であり、世界最古の木造建築群として知られています。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 絶対見るべき所】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>金堂（国宝）:</strong> ご本尊の「釈迦三尊像」が安置される、法隆寺の中心的なお堂。エンタシスの柱が美しいです。</li>
+                            <li><strong>五重塔（国宝）:</strong> 日本最古の五重塔。その美しい立ち姿は圧巻です。</li>
+                            <li><strong>夢殿（国宝）:</strong> 聖徳太子が暮らした斑鳩宮の跡に建てられた八角円堂。ご本尊の「救世観音像」は必見ですが、通常は秘仏です。</li>
+                        </ul>
+                    </div>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【⚠️ 注意事項】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li>拝観時間: 8:00〜17:00（目安）</li>
+                            <li>秘仏「救世観音像」の特別開扉は通常、春と秋の一定期間のみです。2025年秋の開扉スケジュールを事前にご確認ください。</li>
+                        </ul>
+                    </div>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【🍽️ ランチ候補（法隆寺近辺）】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>平宗（ひらそう） 法隆寺店:</strong> 奈良名物の「柿の葉寿司」や「茶粥」、「三輪そうめん」が楽しめます。駐車場もあります。</li>
+                            <li><strong>柿の葉寿司本舗たなか 法隆寺店:</strong> テイクアウトして車内で軽く食べるのもおすすめです。</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🏛️ 午後: 薬師寺（世界遺産）</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良県奈良市西ノ京町457</li>
+                        <li>ℹ️ 天武天皇が皇后（後の持統天皇）の病気平癒を願って建立されました。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 絶対見るべき所】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>薬師三尊像（国宝）:</strong> 金堂に安置されるご本尊。優美な姿と台座の異国情緒あふれる文様は必見です。</li>
+                            <li><strong>東塔（国宝）:</strong> 「凍れる音楽」と称される美しい三重塔。長年の解体修理が完了し、本来の姿が蘇りました。</li>
+                            <li><strong>東院堂（国宝）:</strong> 聖観世音菩薩像（国宝）が安置されています。</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🏛️ 午後: 唐招提寺（世界遺産）</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良市五条町13-46</li>
+                        <li>ℹ️ 苦難の末に来日した鑑真和上が建立した寺院。天平文化の息吹を色濃く残しています。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 絶対見るべき所】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>金堂（国宝）:</strong> 奈良時代建立の雄大なお堂。ご本尊「盧舎那仏坐像」（国宝）が鎮座します。</li>
+                            <li><strong>鑑真和上御廟:</strong> 鑑真和上が眠るお墓。静かで清らかな空気が流れる場所です。</li>
+                        </ul>
+                    </div>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【⚠️ 注意事項】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li>薬師寺と唐招提寺は近い（徒歩圏内）ですが、拝観時間を考慮して回りましょう。</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🏛️ 午後: 西大寺</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良県奈良市西大寺芝町1丁目1-5</li>
+                        <li>ℹ️ 東大寺に対する「西の大きな寺」として建立されました。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 絶対見るべき所】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>本堂・愛染堂:</strong> 叡尊ゆかりの寺宝（「叡尊像」（国宝）など）や、「愛染明王坐像」（重文）が安置されています。</li>
+                            <li><strong>大茶盛式:</strong> 大きな茶碗でお茶を回し飲む行事が有名です（日程要確認）。</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🐟 夕方: NARA KINGYO MUSEUM (奈良金魚ミュージアム)</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良県奈良市二条大路南1丁目3-1 ミ・ナーラ 4F</li>
+                        <li>✨ 光、映像、音楽と様々な種類の金魚が織りなすアートアクアリウム。写真映えするスポットが満載です。</li>
+                    </ul>
+                </div>
+                
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">♨️ (立ち寄り) 奈良ロイヤルホテル ラ・ロイヤル・スパ&サウナ</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良県奈良市法華寺町254-1</li>
+                        <li>✨ 天然温泉「宝来温泉」やサウナで、運転と観光の疲れを癒せます。</li>
+                    </ul>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🌙 16:30 平城宮跡（世界遺産）到着</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>🅿️ <strong>宿泊地:</strong> RVパークライト平城京朱雀門ひろば (予約番号: RV257-17549)</li>
+                        <li>ℹ️ 古代日本の都の中心地。広大な敷地に当時の建物が復元されています。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 見どころ】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>朱雀門・第一次大極殿:</strong> RVパークからすぐ。到着後、日没前に訪れると、夕日に染まる雄大な建物の姿を見ることができます。</li>
+                        </ul>
+                    </div>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【🛒 買い物スポット（平城宮跡近辺）】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>ミ・ナーラ:</strong> 金魚ミュージアムが入っている大型商業施設。</li>
+                            <li><strong>ロピア ミ・ナーラ奈良店:</strong> 食材の買い出しに便利な大型スーパー。</li>
+                            <li><strong>ドン・キホーテ ミ・ナーラ店:</strong> 雑貨や飲み物などの調達に。</li>
+                            <li>🅿️ <strong>駐車場:</strong> 非常に広大で、キャンピングカーでも問題なく駐車できます。</li>
+                        </ul>
+                    </div>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【🍽️ ディナー候補（平城宮跡近辺）】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>ミ・ナーラ内レストラン:</strong> RVパークから徒歩圏内。様々なジャンルの飲食店があります。</li>
+                            <li>車内で自炊や買ってきたものをゆっくり楽しむのも良いですね。</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-day3" class="tab-pane hidden space-y-6">
+                <h2 class="text-2xl font-bold text-amber-900 border-b-2 border-amber-200 pb-2">3日目: 10月31日(金) 【奈良公園周辺】</h2>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">⛩️ 午前: 興福寺（世界遺産）</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良市登大路町48番地</li>
+                        <li>ℹ️ 藤原氏の氏寺として栄えた寺院。奈良公園の玄関口に位置します。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 絶対見るべき所】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>国宝館:</strong> 必見！「阿修羅像」をはじめ、天平・鎌倉時代の仏像彫刻の最高傑作が一堂に会します。</li>
+                            <li><strong>五重塔（国宝）:</strong> 奈良のシンボル。その高さと美しさに圧倒されます。</li>
+                            <li><strong>中金堂:</strong> 2018年に再建されたばかりの、鮮やかで荘厳な中心のお堂です。</li>
+                        </ul>
+                    </div>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【⚠️ 注意事項】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li>国宝館・東金堂拝観時間: 9:00〜17:00（目安）</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🏛️ 午前: 元興寺（世界遺産）</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良市中院町11番地</li>
+                        <li>ℹ️ 「ならまち」エリアに位置する、日本最古の本格的仏教寺院（飛鳥寺が前身）の一つ。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 絶対見るべき所】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>極楽堂（国宝）:</strong> 屋根の一部に、飛鳥時代（約1400年前）の瓦がそのまま使われています。</li>
+                            <li>静かな境内で、古代の息吹を感じることができます。</li>
+                        </ul>
+                    </div>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【🍽️ ランチ候補（ならまち・奈良公園近辺）】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>志津香（しづか） 公園店:</strong> 釜めしの超有名店。開店前から行列ができることも。</li>
+                            <li><strong>中谷堂（なかたにどう）:</strong> 高速餅つきで有名なよもぎ餅。つきたては絶品です。</li>
+                            <li><strong>ならまちエリア:</strong> 古民家カフェ多数。キャンピングカーは大型駐車場に停めてから徒歩散策がおすすめです。</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">⛩️ 午後: 東大寺（世界遺産）</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良県奈良市雑司町406-1</li>
+                        <li>ℹ️ 聖武天皇が建立した、奈良のシンボル中のシンボル。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 絶対見るべき所】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>南大門（国宝）:</strong> 日本最大の山門。運慶・快慶作の「金剛力士像（仁王像）」（国宝）の迫力に圧倒されます。</li>
+                            <li><strong>大仏殿（国宝）:</strong> 世界最大級の木造建築。「奈良の大仏様」の巨大さは、想像以上です。</li>
+                            <li><strong>二月堂:</strong> 舞台造りのお堂からは奈良市内を一望でき、景色が素晴らしいです。</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">⛩️ 午後: 春日大社（世界遺産）</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良県奈良市春日野町160</li>
+                        <li>ℹ️ 全国の春日神社の総本社。朱塗りの鮮やかな社殿が特徴です。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 絶対見るべき所】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>御本殿（国宝）:</strong> 鮮やかな朱塗りの社殿が並ぶ姿は圧巻です。</li>
+                            <li><strong>中門・御廊下:</strong> 約3,000基もの灯籠（石灯籠・釣灯籠）が並ぶ参道や回廊は、非常に幻想的です。</li>
+                            <li><strong>春日山原始林（世界遺産）:</strong> 時間があれば、神域として守られてきた手つかずの森を散策するのもおすすめです。</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🦌 午後: 奈良公園</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>ℹ️ 東大寺、興福寺、春日大社を含む広大な公園エリア。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【✨ 見どころ】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>鹿:</strong> 公園内の至る所にいます。鹿せんべい（有料）をあげてふれあうことができます。</li>
+                            <li><strong>浮見堂:</strong> 鷺池に浮かぶ檜皮葺きのお堂。水面に映る姿が美しい写真スポットです。</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-3">🌙 夕方: 道の駅 針T・R-S (テラス) 到着</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>📍 <strong>住所:</strong> 奈良県奈良市針町345</li>
+                        <li>ℹ️ 西日本最大級の道の駅。ここで最後の夜の車中泊です。</li>
+                    </ul>
+                    <div class="mt-4">
+                        <h4 class="font-semibold text-stone-700">【♨️ 施設情報】</h4>
+                        <ul class="list-disc list-inside space-y-1 mt-2">
+                            <li><strong>はり温泉らんど:</strong> 天然温泉（日帰り入浴可）で、一日の疲れをしっかり癒せます。</li>
+                            <li><strong>産直市場:</strong> 地元の新鮮な野菜や特産品が豊富。帰宅前のお土産探しに最適です。</li>
+                            <li>飲食店も充実しています。</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-day4" class="tab-pane hidden space-y-6">
+                <h2 class="text-2xl font-bold text-amber-900 border-b-2 border-amber-200 pb-2">4日目: 11月1日(土) 【帰路】</h2>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-2">🚗 午前: 道の駅 針T・R-S 出発</h3>
+                    <ul class="space-y-2 list-inside">
+                        <li>🛍️ 朝食や最後のお土産購入を済ませて、葛西への帰路につきます。</li>
+                        <li>⚠️ 道の駅を出てすぐの名阪国道（国道25号線）は、流れが速くカーブや坂も多いため、キャンピングカーでの運転は特にご注意ください。</li>
+                    </ul>
+                </div>
+
+                <div class="bg-stone-50 rounded-lg p-4">
+                    <h3 class="text-xl font-semibold text-amber-800 mb-2">🏠 帰路</h3>
+                    <p>お疲れ様でした。気をつけてお帰りください。</p>
+                </div>
+            </div>
+
+            <div id="tab-notes" class="tab-pane hidden space-y-4">
+                <h2 class="text-2xl font-bold text-amber-900 border-b-2 border-amber-200 pb-2">※ 旅の注意事項 ※</h2>
+                <ul class="list-disc list-inside space-y-3 text-stone-700">
+                    <li>
+                        <strong>拝観時間・営業時間:</strong> このしおりに記載の時間は目安です。特に2025年10月（未来の日付）の情報は変更になる可能性があるため、訪問直前に各施設の公式ウェブサイトで最新情報をご確認ください。
+                    </li>
+                    <li>
+                        <strong>休館日:</strong> 寺社仏閣は基本的に無休のことが多いですが、宝物館や特定の施設が臨時休館となる場合があります。
+                    </li>
+                    <li>
+                        <strong>駐車場:</strong> 奈良公園周辺には大型車・バス用の駐車場（有料）がいくつかありますが、紅葉シーズン（10月末〜11月）は大変混雑します。朝早い時間帯に到着するか、少し離れた場所に停めて公共交通機関を利用するなどの工夫が必要になるかもしれません。
+                    </li>
+                    <li>
+                        <strong>鹿について:</strong> 奈良公園の鹿は野生動物です。優しく接し、小さなお子様は特にご注意ください。
+                    </li>
+                </ul>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabs = document.querySelectorAll('#tab-navigation .tab-button');
+            const panes = document.querySelectorAll('#tab-content .tab-pane');
+
+            const activateTab = (targetTabId) => {
+                tabs.forEach(tab => {
+                    if (tab.dataset.tab === targetTabId) {
+                        tab.classList.add('active');
+                    } else {
+                        tab.classList.remove('active');
+                    }
+                });
+
+                panes.forEach(pane => {
+                    if (pane.id === targetTabId) {
+                        pane.classList.remove('hidden');
+                        pane.classList.add('active');
+                    } else {
+                        pane.classList.add('hidden');
+                        pane.classList.remove('active');
+                    }
+                });
+            };
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const targetTabId = tab.dataset.tab;
+                    activateTab(targetTabId);
+                });
+            });
+
+            activateTab('tab-overview');
+        });
+    </script>
+</body>
+</html>
